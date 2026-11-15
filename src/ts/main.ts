@@ -13,6 +13,7 @@ import {
 } from './stats';
 import { TryItem, Verdict } from './types';
 import { initClickTracking } from './analytics';
+import { initWaku } from './waku-view';
 
 initClickTracking();
 
@@ -202,6 +203,7 @@ function toggleCheck(item: TryItem, date: string): void {
   const on = !item.checks.has(date);
   void withLock(`check:${item.id}:${date}`, async () => {
     await setCheck(uid, item.id, date, on);
+    waku.afterCheck(item, date, on);
     if (on && date === todayKey()) showToast(item.status === 'habit' ? 'できた！ 今日もナイスです' : 'やってみた！ その一歩がえらい');
   });
 }
@@ -678,8 +680,22 @@ function renderRecordView(): void {
   renderAyumiList();
 }
 
+// ワクワク要素（ランク・おためしガチャ・セット）。renderAll() から呼ばれるので先に初期化する
+const waku = initWaku({
+  getUid: () => state.uid,
+  getItems: () => state.items,
+  todayKey,
+  openTrial: (id) => openTrial(id),
+  showToast,
+  openOverlay,
+  closeOverlay,
+  askConfirm,
+  withLock,
+});
+
 function renderAll(): void {
   renderTabs();
+  waku.render();
   renderToday();
   renderIdeas();
   renderHabits();
@@ -1049,10 +1065,12 @@ function onLogin(user: User): void {
   userAvatar.classList.toggle('hidden', !user.photoURL);
   userAvatar.alt = user.displayName ?? '';
   userName.textContent = user.displayName ?? '';
+  waku.setUser(user.uid);
   state.unsubscribe = subscribeTries(user.uid, (items) => {
     state.items = items;
     state.loaded = true;
     renderAll();
+    waku.onItemsChanged();
   }, (err) => {
     console.error(err);
     showToast('データの読み込みに失敗しました。再読み込みしてください');
@@ -1061,6 +1079,7 @@ function onLogin(user: User): void {
 }
 
 function onLogout(): void {
+  waku.setUser(null);
   state.unsubscribe?.();
   state.unsubscribe = null;
   state.uid = null;

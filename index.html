@@ -82,7 +82,9 @@
           <p class="today-head__date" id="today-date"></p>
           <h2 class="today-head__title">今日やってみること</h2>
         </div>
+        <div id="rank-box" class="waku-rank"></div>
         <div id="review-list" class="review-list"></div>
+        <div id="today-sets" class="section hidden"></div>
         <div class="section">
           <div class="section__head">
             <h3 class="section__title">おためし中</h3>
@@ -105,6 +107,7 @@
           <h2 class="section__title">やってみていいことリスト</h2>
           <p class="section__desc">思いついたら気軽に書き出しましょう。1つ選んで、短い期間だけ試してみます。</p>
         </div>
+        <div id="gacha-box"></div>
         <button type="button" id="btn-add-inline" class="add-inline">＋ やってみていいことを書く</button>
         <div id="idea-list" class="card-list"></div>
       </section>
@@ -116,6 +119,13 @@
           <p class="section__desc">カードをタップすると、カレンダーで過去の日も記録・修正できます。</p>
         </div>
         <div id="habit-list" class="card-list"></div>
+
+        <div class="section__head set-head">
+          <h2 class="section__title">セット（ビルド）</h2>
+          <p class="section__desc">おためし中・習慣を2〜5個組み合わせて、「朝のセット」のように名前をつけて保存。全部できた日は「コンボ達成」です。</p>
+        </div>
+        <button type="button" id="btn-set-new" class="add-inline" data-track="set_new">＋ セットを組む</button>
+        <div id="set-list" class="card-list"></div>
       </section>
 
       <!-- きろく -->
@@ -256,6 +266,28 @@
   </div>
 
   <!-- 確認ダイアログ（カスタムUI） -->
+  <!-- セットの作成・編集 -->
+  <div id="set-modal-overlay" class="dialog-overlay">
+    <form id="set-form" class="modal" novalidate>
+      <div class="modal__head">
+        <div class="modal__title" id="set-modal-title">新しいセットを組む</div>
+        <button type="button" id="btn-set-close" class="modal__close" aria-label="閉じる">&times;</button>
+      </div>
+      <div class="field">
+        <label class="field__label" for="input-set-name">セットの名前</label>
+        <input type="text" id="input-set-name" maxlength="24" placeholder="例：朝のセット" autocomplete="off" />
+      </div>
+      <div class="field">
+        <span class="field__label">組み合わせる項目（2〜5個）</span>
+        <div id="set-pick" class="set-pick"></div>
+      </div>
+      <div class="modal__actions">
+        <button type="button" id="btn-set-cancel" class="btn btn--ghost">キャンセル</button>
+        <button type="submit" class="btn btn--primary">保存する</button>
+      </div>
+    </form>
+  </div>
+
   <div id="confirm-dialog-overlay" class="dialog-overlay">
     <div class="dialog">
       <div class="dialog__title" id="confirm-dialog-title">削除しますか？</div>

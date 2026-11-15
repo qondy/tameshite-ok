@@ -1,0 +1,77 @@
+// セット（ビルド）とランクの余白（waku-view.ts とセット）
+.waku-rank {
+  margin-bottom: $spacing-md;
+}
+
+.set-head {
+  margin-top: $spacing-xl;
+}
+
+.set-card {
+  padding: $spacing-md;
+  border-radius: $radius-lg;
+  background: $color-surface;
+  box-shadow: 0 2px 12px rgba($color-primary, 0.08);
+
+  &.is-complete {
+    box-shadow: 0 0 0 2px $color-primary, 0 2px 12px rgba($color-primary, 0.2);
+  }
+
+  &__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: $spacing-sm;
+  }
+
+  &__name {
+    font-size: $font-size-lg;
+    font-weight: 800;
+    overflow-wrap: anywhere;
+  }
+
+  &__progress {
+    flex: none;
+    font-size: $font-size-xs;
+    font-weight: 700;
+    color: $color-primary-ink;
+  }
+
+  &__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  &__combo {
+    margin: $spacing-sm 0 0;
+    font-size: $font-size-xs;
+    color: $color-text-muted;
+  }
+
+  &__actions {
+    display: flex;
+    gap: 8px;
+    margin-top: $spacing-sm;
+  }
+}
+
+.set-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: $color-surface-2;
+  font-size: $font-size-xs;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+
+  &.is-done {
+    background: $color-primary;
+    color: #fff;
+  }
+}
+
+.set-pick {
+  display: grid;
+  gap: $spacing-xs;
+}
