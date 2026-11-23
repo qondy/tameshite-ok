@@ -142,6 +142,7 @@
         <div class="segmented segmented--2 record-switch" role="tablist" aria-label="きろくの見かた">
           <button type="button" class="segmented__btn is-active" role="tab" data-view="ayumi" aria-selected="true">あゆみ</button>
           <button type="button" class="segmented__btn" role="tab" data-view="verdict" aria-selected="false">判定別</button>
+          <button type="button" class="segmented__btn" role="tab" data-view="retired" aria-selected="false">もうやらない<span class="segmented__count" id="count-retired"></span></button>
         </div>
         <div id="ayumi-view">
           <div id="ayumi-card" class="ayumi card-surface"></div>
@@ -154,6 +155,11 @@
         <div id="verdict-view" class="hidden">
           <div class="filter-chips" id="record-filter" role="radiogroup"></div>
           <div id="record-list" class="card-list"></div>
+        </div>
+        <div id="retired-view" class="hidden">
+          <p class="retired-lead">合わなかったとわかったことは、もうやらなくてOK。無理に続けるより、自分に合うことに時間を使いましょう。これも試したからこそわかった、立派な発見です。</p>
+          <button type="button" id="btn-retired-add" class="add-inline">＋ もうやらないことを書く</button>
+          <div id="retired-list" class="card-list"></div>
         </div>
       </section>
 
@@ -179,6 +185,7 @@
       <div class="field">
         <label class="field__label" for="input-title">やってみたいこと</label>
         <input type="text" id="input-title" maxlength="40" placeholder="例：寝る前にストレッチ" required />
+        <p id="idea-retired-warn" class="retired-warn hidden" role="status"></p>
       </div>
       <div class="field">
         <label class="field__label" for="input-mini">5分でできる版<span class="field__hint">任意・ハードルを下げた一歩</span></label>
@@ -229,6 +236,7 @@
       <p class="field__label">試してみてどうだった？</p>
       <div id="judge-options" class="verdict-options" role="radiogroup"></div>
       <label id="judge-habit-row" class="check-field hidden"><input type="checkbox" id="input-judge-habit" checked /> 習慣にする</label>
+      <label id="judge-retire-row" class="check-field hidden"><input type="checkbox" id="input-judge-retire" /> もうやらないリストに入れる</label>
       <div class="field">
         <label class="field__label" for="input-judge-note">ひとことメモ<span class="field__hint">任意</span></label>
         <textarea id="input-judge-note" maxlength="200" placeholder="例：朝より夜のほうが続けやすかった"></textarea>
@@ -284,6 +292,29 @@
       <div class="modal__actions">
         <button type="button" id="btn-set-cancel" class="btn btn--ghost">キャンセル</button>
         <button type="submit" class="btn btn--primary">保存する</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- もうやらないことの登録・理由の編集 -->
+  <div id="retire-modal-overlay" class="dialog-overlay">
+    <form id="retire-form" class="modal" novalidate>
+      <div class="modal__head">
+        <div class="modal__title" id="retire-modal-title">もうやらないこと</div>
+        <button type="button" id="btn-retire-close" class="modal__close" aria-label="閉じる">&times;</button>
+      </div>
+      <p class="modal__lead hidden" id="retire-modal-target"></p>
+      <div class="field" id="retire-title-field">
+        <label class="field__label" for="input-retire-title">もうやらないこと</label>
+        <input type="text" id="input-retire-title" maxlength="40" placeholder="例：早朝ランニング" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label class="field__label" for="input-retire-reason">合わなかった理由<span class="field__hint">任意・未来の自分へのメモ</span></label>
+        <textarea id="input-retire-reason" maxlength="200" placeholder="例：朝は体が動かず、1日中だるくなった"></textarea>
+      </div>
+      <div class="modal__actions">
+        <button type="button" id="btn-retire-cancel" class="btn btn--ghost">キャンセル</button>
+        <button type="submit" id="btn-retire-submit" class="btn btn--primary">もうやらないに入れる</button>
       </div>
     </form>
   </div>

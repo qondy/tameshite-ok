@@ -46,6 +46,9 @@ export function subscribeTries(
         verdict: VERDICTS.includes(data.verdict) ? data.verdict : null,
         verdictNote: str(data.verdictNote),
         rounds: typeof data.rounds === 'number' && data.rounds > 0 ? Math.floor(data.rounds) : 0,
+        retired: data.retired === true,
+        retireReason: str(data.retireReason),
+        retiredOn: dateOrNull(data.retiredOn),
         createdAt: created,
       });
     });
@@ -84,6 +87,9 @@ export function startTrial(uid: string, id: string, days: number, start: string,
     firstTrialStart: firstStart,
     verdict: deleteField(),
     verdictNote: deleteField(),
+    retired: deleteField(),
+    retireReason: deleteField(),
+    retiredOn: deleteField(),
     rounds: rounds + 1,
     updatedAt: serverTimestamp(),
   }, { merge: true });
@@ -96,12 +102,13 @@ export function setCheck(uid: string, id: string, date: string, on: boolean): Pr
   }, { merge: true });
 }
 
-export function judge(uid: string, id: string, verdict: Verdict, note: string, toHabit: boolean, today: string): Promise<void> {
+export function judge(uid: string, id: string, verdict: Verdict, note: string, toHabit: boolean, retire: boolean, today: string): Promise<void> {
   return setDoc(tryDoc(uid, id), {
     status: toHabit ? 'habit' : 'judged',
     verdict,
     verdictNote: note,
     habitStart: toHabit ? today : deleteField(),
+    ...retireFields(retire, note, today),
     judgedAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   }, { merge: true });
@@ -122,4 +129,35 @@ export function restHabit(uid: string, id: string): Promise<void> {
 
 export function deleteTry(uid: string, id: string): Promise<void> {
   return deleteDoc(tryDoc(uid, id));
+}
+
+function retireFields(on: boolean, reason: string, today: string): Record<string, unknown> {
+  return on
+    ? { retired: true, retireReason: reason, retiredOn: today }
+    : { retired: deleteField(), retireReason: deleteField(), retiredOn: deleteField() };
+}
+
+/** 「もうやらない」リストに入れる／外す（記録は残る） */
+export function setRetired(uid: string, id: string, on: boolean, reason: string, today: string): Promise<void> {
+  return setDoc(tryDoc(uid, id), { ...retireFields(on, reason, today), updatedAt: serverTimestamp() }, { merge: true });
+}
+
+/** 試す前から合わないとわかっていることを、直接「もうやらない」リストに入れる */
+export async function createRetired(uid: string, title: string, reason: string, today: string): Promise<void> {
+  await addDoc(triesCol(uid), {
+    title,
+    mini: '',
+    memo: '',
+    status: 'judged',
+    trialDays: 7,
+    rounds: 0,
+    ...retireFields(true, reason, today),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+}
+
+/** 試す前に「もうやらない」にしたことを、やっぱり「やってみたい」リストに戻す */
+export function retiredToIdea(uid: string, id: string): Promise<void> {
+  return setDoc(tryDoc(uid, id), { status: 'idea', ...retireFields(false, '', ''), updatedAt: serverTimestamp() }, { merge: true });
 }

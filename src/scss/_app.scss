@@ -661,7 +661,7 @@
 
 // ===== きろく：あゆみ =====
 .record-switch {
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   margin-bottom: $spacing-md;
 
   .segmented__btn {
@@ -916,4 +916,80 @@
     white-space: pre-wrap;
     word-break: break-word;
   }
+}
+
+// ===== きろく：もうやらない =====
+.segmented__count {
+  margin-left: 4px;
+  font-size: $font-size-xs;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.record-switch .segmented__btn {
+  white-space: nowrap;
+
+  @media (max-width: 360px) {
+    font-size: $font-size-sm;
+    padding: 8px 4px;
+  }
+}
+
+.retired-pill {
+  display: inline-block;
+  font-size: $font-size-xs;
+  font-weight: 700;
+  padding: 2px 10px;
+  border-radius: 999px;
+  color: #fff;
+  background: #6b7778;
+}
+
+.retired-lead {
+  font-size: $font-size-sm;
+  color: $color-text-muted;
+  line-height: 1.7;
+  margin-bottom: $spacing-md;
+}
+
+.item-card {
+  &--retired {
+    border-left: 4px solid #b5bdbe;
+  }
+
+  &__date {
+    font-size: $font-size-xs;
+    color: $color-text-muted;
+    align-self: center;
+  }
+}
+
+.retired-reason {
+  margin-top: $spacing-sm;
+  padding: 8px 12px;
+  border-radius: $radius-md;
+  background: $color-surface-2;
+  font-size: $font-size-sm;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+
+  &::before {
+    content: '理由：';
+    font-weight: 700;
+    color: $color-text-muted;
+  }
+}
+
+.retired-warn {
+  margin-top: $spacing-sm;
+  padding: 8px 12px;
+  border-radius: $radius-md;
+  background: $color-meh-soft;
+  color: $color-meh;
+  font-size: $font-size-sm;
+  line-height: 1.6;
+  word-break: break-word;
 }

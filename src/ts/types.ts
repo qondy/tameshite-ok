@@ -26,5 +26,11 @@ export interface TryItem {
   verdictNote: string;
   /** これまでに試した回数（もう一度試すと増える） */
   rounds: number;
+  /** 「もうやらない」リストに入れたか */
+  retired: boolean;
+  /** もうやらない理由 */
+  retireReason: string;
+  /** もうやらないと決めた日 YYYY-MM-DD */
+  retiredOn: string | null;
   createdAt: number;
 }

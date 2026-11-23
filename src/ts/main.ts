@@ -6,7 +6,7 @@ import { todayKey, dateKey, labelOf, addDays, daysInMonth } from './dates';
 import { HINTS, TRIAL_OPTIONS } from './hints';
 import {
   subscribeTries, createIdea, updateIdea, startTrial, setCheck, judge, promoteToHabit,
-  restHabit, deleteTry,
+  restHabit, deleteTry, setRetired, createRetired, retiredToIdea,
 } from './store';
 import {
   dayIndex, trialDone, trialEnd, isTrialOver, streak, recentRate, firstTriedOn, ayumi, AYUMI_MIN_DAYS, PeriodStats,
@@ -52,6 +52,19 @@ const verdictView = $('verdict-view');
 const ayumiCard = $('ayumi-card');
 const ayumiList = $('ayumi-list');
 const btnAyumiOrder = $<HTMLButtonElement>('btn-ayumi-order');
+const retiredView = $('retired-view');
+const retiredList = $('retired-list');
+const countRetired = $('count-retired');
+const btnRetiredAdd = $<HTMLButtonElement>('btn-retired-add');
+const ideaRetiredWarn = $('idea-retired-warn');
+const retireOverlay = $('retire-modal-overlay');
+const retireForm = $<HTMLFormElement>('retire-form');
+const retireModalTitle = $('retire-modal-title');
+const retireTarget = $('retire-modal-target');
+const retireTitleField = $('retire-title-field');
+const inputRetireTitle = $<HTMLInputElement>('input-retire-title');
+const inputRetireReason = $<HTMLTextAreaElement>('input-retire-reason');
+const btnRetireSubmit = $<HTMLButtonElement>('btn-retire-submit');
 
 const btnFab = $<HTMLButtonElement>('btn-fab');
 const btnAddInline = $<HTMLButtonElement>('btn-add-inline');
@@ -79,6 +92,8 @@ const judgeHabitRow = $('judge-habit-row');
 const inputJudgeHabit = $<HTMLInputElement>('input-judge-habit');
 const inputJudgeNote = $<HTMLTextAreaElement>('input-judge-note');
 const btnJudgeSave = $<HTMLButtonElement>('btn-judge-save');
+const judgeRetireRow = $('judge-retire-row');
+const inputJudgeRetire = $<HTMLInputElement>('input-judge-retire');
 
 const habitOverlay = $('habit-modal-overlay');
 const habitModalTitle = $('habit-modal-title');
@@ -107,7 +122,7 @@ const btnFeedbackSend = $<HTMLButtonElement>('btn-feedback-send');
 // ============================================================
 type Tab = 'today' | 'list' | 'habits' | 'record';
 type RecordFilter = 'all' | Verdict;
-type RecordView = 'ayumi' | 'verdict';
+type RecordView = 'ayumi' | 'verdict' | 'retired';
 
 interface State {
   uid: string | null;
@@ -123,6 +138,8 @@ interface State {
   trialDays: number;
   judgeId: string | null;
   judgeVerdict: Verdict | null;
+  /** もうやらないにする対象（null は新しく書く） */
+  retireId: string | null;
   habitId: string | null;
   viewYear: number;
   viewMonth: number;
@@ -145,6 +162,7 @@ const state: State = {
   trialDays: 7,
   judgeId: null,
   judgeVerdict: null,
+  retireId: null,
   habitId: null,
   viewYear: now.getFullYear(),
   viewMonth: now.getMonth(),
@@ -451,6 +469,7 @@ function renderRecord(): void {
       textEl('span', `verdict-pill verdict-pill--${v}`, VERDICT_LABEL[v]),
       item.status === 'habit' ? textEl('span', 'status-pill', '習慣にしている') : null,
       item.status === 'trying' ? textEl('span', 'status-pill', 'もう一度おためし中') : null,
+      item.retired ? textEl('span', 'retired-pill', 'もうやらない') : null,
     );
     const meta = item.trialStart
       ? `${labelOf(item.trialStart)}から${item.trialDays}日間・${trialDone(item)}日やった${item.rounds > 1 ? `・${item.rounds}回目` : ''}`
@@ -469,6 +488,9 @@ function renderRecord(): void {
         actions.appendChild(button('習慣にする', 'btn btn--primary btn--sm', () => doPromote(item)));
       }
       actions.appendChild(button('もう一度試す', 'btn btn--ghost btn--sm', () => openTrial(item.id)));
+      if (v !== 'good' && !item.retired) {
+        actions.appendChild(button('もうやらない', 'btn btn--ghost btn--sm', () => openRetire(item.id)));
+      }
       actions.appendChild(button('削除', 'btn btn--ghost btn--sm is-danger', () => confirmDelete(item)));
     }
     append(card, body, actions.childElementCount ? actions : null);
@@ -609,6 +631,7 @@ function renderAyumiCard(): void {
 }
 
 function statusLabel(item: TryItem): { text: string; cls: string } {
+  if (item.retired && item.status === 'judged') return { text: 'もうやらない', cls: 'retired-pill' };
   if (item.status === 'habit') return { text: '習慣', cls: 'status-pill status-pill--habit' };
   if (item.status === 'trying') return { text: 'おためし中', cls: 'status-pill' };
   if (item.verdict) return { text: VERDICT_LABEL[item.verdict], cls: `verdict-pill verdict-pill--${item.verdict}` };
@@ -676,8 +699,147 @@ function renderRecordView(): void {
   });
   ayumiView.classList.toggle('hidden', state.recordView !== 'ayumi');
   verdictView.classList.toggle('hidden', state.recordView !== 'verdict');
+  retiredView.classList.toggle('hidden', state.recordView !== 'retired');
   renderAyumiCard();
   renderAyumiList();
+  renderRetired();
+}
+
+// ============================================================
+// もうやらないリスト
+// ============================================================
+const retiredItems = (): TryItem[] => state.items
+  .filter((i) => i.retired && i.status === 'judged')
+  .sort((a, b) => (b.retiredOn ?? '').localeCompare(a.retiredOn ?? '') || b.createdAt - a.createdAt);
+
+function renderRetired(): void {
+  const list = retiredItems();
+  countRetired.textContent = list.length ? String(list.length) : '';
+  retiredList.replaceChildren();
+  if (!list.length) {
+    retiredList.appendChild(emptyState('まだありません。試して「合わない」とわかったことは、ここに入れておくと同じことで迷わなくなります。'));
+    return;
+  }
+  list.forEach((item) => {
+    const card = document.createElement('div');
+    card.className = 'item-card item-card--record item-card--retired';
+    const body = document.createElement('div');
+    body.className = 'item-card__body';
+    const head = document.createElement('div');
+    head.className = 'item-card__head';
+    append(
+      head,
+      textEl('span', 'retired-pill', 'もうやらない'),
+      item.verdict ? textEl('span', `verdict-pill verdict-pill--${item.verdict}`, VERDICT_LABEL[item.verdict]) : null,
+      item.retiredOn ? textEl('span', 'item-card__date', `${labelOf(item.retiredOn)}に決めた`) : null,
+    );
+    const meta = item.rounds > 0
+      ? `${item.trialDays}日間試して、${item.checks.size}日やった${item.rounds > 1 ? `（${item.rounds}回試した）` : ''}`
+      : '試す前から合わないとわかっていたこと';
+    append(
+      body,
+      head,
+      textEl('p', 'item-card__title', item.title),
+      textEl('p', 'item-card__meta', meta),
+      item.retireReason ? textEl('p', 'retired-reason', item.retireReason) : null,
+    );
+    const actions = document.createElement('div');
+    actions.className = 'item-card__actions';
+    append(
+      actions,
+      button(item.retireReason ? '理由を直す' : '理由を書く', 'btn btn--ghost btn--sm', () => openRetire(item.id)),
+      item.rounds > 0
+        ? button('リストから外す', 'btn btn--ghost btn--sm', () => confirmUnretire(item))
+        : button('やっぱり試してみる', 'btn btn--ghost btn--sm', () => confirmUnretire(item)),
+      button('削除', 'btn btn--ghost btn--sm is-danger', () => confirmDelete(item)),
+    );
+    append(card, body, actions);
+    retiredList.appendChild(card);
+  });
+}
+
+/** id があればその項目を「もうやらない」に（入っていれば理由の編集）、null なら新しく書く */
+function openRetire(id: string | null): void {
+  const item = findItem(id);
+  state.retireId = item ? item.id : null;
+  const editing = !!item?.retired;
+  retireModalTitle.textContent = editing ? '合わなかった理由' : 'もうやらないこと';
+  btnRetireSubmit.textContent = editing ? '保存する' : 'もうやらないに入れる';
+  retireTarget.textContent = item?.title ?? '';
+  retireTarget.classList.toggle('hidden', !item);
+  retireTitleField.classList.toggle('hidden', !!item);
+  inputRetireTitle.value = '';
+  inputRetireReason.value = item ? (item.retireReason || item.verdictNote) : '';
+  openOverlay(retireOverlay);
+  (item ? inputRetireReason : inputRetireTitle).focus();
+}
+
+function closeRetire(): void {
+  state.retireId = null;
+  closeOverlay(retireOverlay);
+}
+
+function confirmUnretire(item: TryItem): void {
+  if (!state.uid) return;
+  const uid = state.uid;
+  const toIdea = item.rounds === 0;
+  askConfirm(
+    toIdea ? 'やっぱり試してみますか？' : 'リストから外しますか？',
+    toIdea
+      ? `「${item.title}」を「やってみたい」リストに移します。いまの自分なら、合うかもしれません。`
+      : `「${item.title}」を「もうやらない」から外します。試したきろくは「判定別」に残ります。`,
+    toIdea ? 'リストに移す' : '外す',
+    async () => {
+      await withLock(`retire:${item.id}`, async () => {
+        if (toIdea) await retiredToIdea(uid, item.id);
+        else await setRetired(uid, item.id, false, '', todayKey());
+        showToast(toIdea ? '「やってみたい」に移しました' : 'リストから外しました');
+      });
+    },
+  );
+}
+
+retireForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (!state.uid) return;
+  const uid = state.uid;
+  const item = findItem(state.retireId);
+  const reason = inputRetireReason.value.trim().slice(0, 200);
+  const title = inputRetireTitle.value.trim().slice(0, 40);
+  if (!item && !title) {
+    showToast('もうやらないことを入力してください');
+    inputRetireTitle.focus();
+    return;
+  }
+  const wasRetired = !!item?.retired;
+  btnRetireSubmit.disabled = true;
+  void withLock(`retire:${item?.id ?? 'new'}`, async () => {
+    const today = todayKey();
+    if (item) await setRetired(uid, item.id, true, reason, wasRetired && item.retiredOn ? item.retiredOn : today);
+    else await createRetired(uid, title, reason, today);
+    closeRetire();
+    showToast(wasRetired ? '保存しました' : 'もうやらないに入れました。自分のことがひとつわかりました');
+  }).finally(() => { btnRetireSubmit.disabled = false; });
+});
+
+/** 「やってみたい」に書こうとしていることが、もうやらないリストにあれば知らせる */
+const normalizeTitle = (t: string): string => t.normalize('NFKC').toLowerCase().replace(/[\s　、。・！!？?]/g, '');
+
+function updateRetiredWarn(): void {
+  const q = normalizeTitle(inputTitle.value);
+  const hit = q.length >= 2
+    ? retiredItems().find((i) => {
+      const t = normalizeTitle(i.title);
+      return t.length >= 2 && (t === q || t.includes(q) || q.includes(t));
+    })
+    : undefined;
+  if (!hit || state.editingId === hit.id) {
+    ideaRetiredWarn.classList.add('hidden');
+    ideaRetiredWarn.textContent = '';
+    return;
+  }
+  ideaRetiredWarn.textContent = `「${hit.title}」は前に「もうやらない」にしています。${hit.retireReason ? `理由：${hit.retireReason}` : ''} それでも試すなら、やり方を変えてみるのもアリです。`;
+  ideaRetiredWarn.classList.remove('hidden');
 }
 
 // ワクワク要素（ランク・おためしガチャ・セット）。renderAll() から呼ばれるので先に初期化する
@@ -723,6 +885,7 @@ function openIdea(id: string | null): void {
   inputMemo.value = item?.memo ?? '';
   hintBox.open = false;
   hintBox.classList.toggle('hidden', !!item);
+  updateRetiredWarn();
   openOverlay(ideaOverlay);
   inputTitle.focus();
 }
@@ -738,6 +901,7 @@ function renderHints(): void {
     hintChips.appendChild(button(h.title, 'chip', () => {
       inputTitle.value = h.title;
       inputMini.value = h.mini;
+      updateRetiredWarn();
       inputTitle.focus();
     }));
   });
@@ -827,12 +991,14 @@ function renderJudgeOptions(): void {
     b.setAttribute('aria-checked', String(state.judgeVerdict === v));
     append(b, textEl('span', 'verdict-option__label', VERDICT_LABEL[v]), textEl('span', 'verdict-option__desc', VERDICT_DESC[v]));
     b.addEventListener('click', () => {
+      if (state.judgeVerdict !== v) inputJudgeRetire.checked = v === 'bad';
       state.judgeVerdict = v;
       renderJudgeOptions();
     });
     judgeOptions.appendChild(b);
   });
   judgeHabitRow.classList.toggle('hidden', state.judgeVerdict !== 'good');
+  judgeRetireRow.classList.toggle('hidden', state.judgeVerdict !== 'bad' && state.judgeVerdict !== 'meh');
   btnJudgeSave.disabled = state.judgeVerdict === null;
 }
 
@@ -849,6 +1015,7 @@ function openJudge(id: string): void {
     ? `${item.trialDays}日間のうち ${trialDone(item)}日やりました。`
     : `${elapsed}日目までに ${trialDone(item)}日やりました。早めにふりかえってもOKです。`;
   inputJudgeHabit.checked = true;
+  inputJudgeRetire.checked = false;
   inputJudgeNote.value = '';
   renderJudgeOptions();
   openOverlay(judgeOverlay);
@@ -865,12 +1032,15 @@ btnJudgeSave.addEventListener('click', () => {
   if (!state.uid || !item || !verdict) return;
   const uid = state.uid;
   const toHabit = verdict === 'good' && inputJudgeHabit.checked;
+  const retire = verdict !== 'good' && inputJudgeRetire.checked;
   const note = inputJudgeNote.value.trim().slice(0, 200);
   btnJudgeSave.disabled = true;
   void withLock(`judge:${item.id}`, async () => {
-    await judge(uid, item.id, verdict, note, toHabit, todayKey());
+    await judge(uid, item.id, verdict, note, toHabit, retire, todayKey());
     closeJudge();
-    showToast(toHabit ? '習慣に昇格しました！' : verdict === 'good' ? 'きろくしました。いつでも習慣にできます' : '試したきろくに残しました。試せたことが前進です');
+    showToast(toHabit ? '習慣に昇格しました！'
+      : retire ? 'もうやらないリストに入れました。合わないとわかったのも前進です'
+        : verdict === 'good' ? 'きろくしました。いつでも習慣にできます' : '試したきろくに残しました。試せたことが前進です');
   }).finally(() => { btnJudgeSave.disabled = state.judgeVerdict === null; });
 });
 
@@ -946,6 +1116,10 @@ recordSwitchButtons.forEach((b) => b.addEventListener('click', () => {
   state.recordView = b.dataset.view as RecordView;
   renderRecordView();
 }));
+btnRetiredAdd.addEventListener('click', () => openRetire(null));
+$('btn-retire-close').addEventListener('click', closeRetire);
+$('btn-retire-cancel').addEventListener('click', closeRetire);
+inputTitle.addEventListener('input', updateRetiredWarn);
 btnAyumiOrder.addEventListener('click', () => {
   state.ayumiOldestFirst = !state.ayumiOldestFirst;
   renderAyumiList();
@@ -978,6 +1152,7 @@ const overlayClosers: [HTMLElement, () => void][] = [
   [ideaOverlay, closeIdea],
   [trialOverlay, closeTrial],
   [judgeOverlay, closeJudge],
+  [retireOverlay, closeRetire],
   [habitOverlay, closeHabit],
   [confirmOverlay, () => { state.confirmAction = null; closeOverlay(confirmOverlay); }],
   [feedbackOverlay, () => closeOverlay(feedbackOverlay)],
@@ -1085,7 +1260,7 @@ function onLogout(): void {
   state.uid = null;
   state.items = [];
   state.loaded = false;
-  [ideaOverlay, trialOverlay, judgeOverlay, habitOverlay, confirmOverlay].forEach(closeOverlay);
+  [ideaOverlay, trialOverlay, judgeOverlay, retireOverlay, habitOverlay, confirmOverlay].forEach(closeOverlay);
   appEl.classList.add('hidden');
   loginScreen.classList.remove('hidden');
   userInfo.classList.add('hidden');
