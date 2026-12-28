@@ -4,8 +4,14 @@
 @import 'app';
 @import 'wakuwaku';
 @import 'sets';
+@import 'webpush';
 :root {
   --waku-accent: #a8650a;
+  --webpush-accent: #a8650a;
+}
+
+.push-box {
+  margin-top: 24px;
 }
 
 /* iOS Safari: inputへのフォーカス時の自動拡大を防ぐ(16px未満だと発生) */

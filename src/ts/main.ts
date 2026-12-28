@@ -12,7 +12,9 @@ import {
   dayIndex, trialDone, trialEnd, isTrialOver, streak, recentRate, firstTriedOn, ayumi, AYUMI_MIN_DAYS, PeriodStats,
 } from './stats';
 import { TryItem, Verdict } from './types';
-import { initClickTracking } from './analytics';
+import { initClickTracking, track } from './analytics';
+import { db } from './firebase';
+import { mountPushPanel, forgetPushOnLogout } from './webpush';
 import { initWaku } from './waku-view';
 
 initClickTracking();
@@ -29,6 +31,7 @@ const userAvatar = $<HTMLImageElement>('user-avatar');
 const userName = $('user-name');
 const btnGoogleLogin = $<HTMLButtonElement>('btn-google-login');
 const btnLogout = $<HTMLButtonElement>('btn-logout');
+const pushBox = $('push-box');
 
 const tabButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.tabs__btn'));
 const panels = Array.from(document.querySelectorAll<HTMLElement>('.panel'));
@@ -1222,14 +1225,23 @@ btnGoogleLogin.addEventListener('click', async () => {
   }
 });
 
+let loggingOut = false;
 btnLogout.addEventListener('click', async () => {
+  if (loggingOut) return;
+  loggingOut = true;
   try {
+    // この端末に前の人の通知が届き続けないよう、ログアウトの前に通知の登録を外す
+    if (state.uid) await forgetPushOnLogout(db, state.uid);
     await logout();
   } catch (err) {
     console.error(err);
     showToast('ログアウトに失敗しました');
+  } finally {
+    loggingOut = false;
   }
 });
+
+let unmountPush: (() => void) | null = null;
 
 function onLogin(user: User): void {
   state.uid = user.uid;
@@ -1250,6 +1262,14 @@ function onLogin(user: User): void {
     console.error(err);
     showToast('データの読み込みに失敗しました。再読み込みしてください');
   });
+  unmountPush?.();
+  unmountPush = mountPushPanel({
+    box: pushBox,
+    db,
+    user,
+    description: '毎晩21時ごろ、おためし中・習慣のうち今日まだ「やった」がないときにお知らせします。',
+    onTrack: (name) => track(name),
+  });
   renderAll();
 }
 
@@ -1257,6 +1277,8 @@ function onLogout(): void {
   waku.setUser(null);
   state.unsubscribe?.();
   state.unsubscribe = null;
+  unmountPush?.();
+  unmountPush = null;
   state.uid = null;
   state.items = [];
   state.loaded = false;
